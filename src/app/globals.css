@@ -1,0 +1,152 @@
+@import "tailwindcss";
+
+:root {
+  /* ChamberlyDoctor Brand Colors */
+  --color-primary: #2563EB; /* Vibrant Electric Royal Blue */
+  --color-primary-hover: #1D4ED8;
+  --color-primary-light: #EFF6FF;
+  --color-primary-soft: #DBEAFE;
+  --color-secondary: #0EA5E9; /* Sky Blue Accent */
+
+  /* Backgrounds */
+  --color-bg: #F8FAFC; /* Slate 50 ultra-soft background */
+  --color-bg-secondary: #F1F5F9;
+  --color-surface: #FFFFFF; /* Pure white cards */
+
+  /* Text */
+  --color-text: #0F172A; /* Slate 900 for titles */
+  --color-text-secondary: #475569; /* Slate 600 for body */
+  --color-text-muted: #64748B; /* Slate 500 for subtext */
+
+  /* Borders */
+  --color-border: #E2E8F0; /* Slate 200 soft border */
+  --color-border-strong: #CBD5E1;
+
+  /* Status Tokens */
+  --color-success: #16A34A;
+  --color-warning: #F59E0B;
+  --color-danger: #DC2626;
+  --color-info: #0284C7;
+}
+
+@theme inline {
+  --color-background: var(--color-bg);
+  --color-foreground: var(--color-text);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans), 'Inter', sans-serif;
+}
+
+/* নতুন utilities */
+.bg-surface { background: var(--color-surface); }
+.bg-grid-pattern {
+  background-image: radial-gradient(rgba(0,0,0,0.03) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* ── Animations ── */
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-10px); }
+}
+
+@keyframes float-delayed {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-7px); }
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(20px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.3); }
+  50%       { box-shadow: 0 0 0 8px rgba(59, 130, 246, 0); }
+}
+
+@keyframes ticker {
+  0%   { transform: translateY(0); opacity: 1; }
+  40%  { transform: translateY(0); opacity: 1; }
+  50%  { transform: translateY(-100%); opacity: 0; }
+  51%  { transform: translateY(100%); opacity: 0; }
+  60%  { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+.animate-float        { animation: float 4s ease-in-out infinite; }
+.animate-float-delayed { animation: float-delayed 5s ease-in-out infinite 1.5s; }
+.animate-fade-in-up   { animation: fadeInUp 0.6s ease-out forwards; }
+.animate-fade-in      { animation: fadeIn 0.5s ease-out forwards; }
+.animate-slide-right  { animation: slideInRight 0.5s ease-out forwards; }
+.animate-pulse-glow   { animation: pulse-glow 2s ease-in-out infinite; }
+
+.delay-100 { animation-delay: 0.1s; }
+.delay-200 { animation-delay: 0.2s; }
+.delay-300 { animation-delay: 0.3s; }
+.delay-400 { animation-delay: 0.4s; }
+.delay-500 { animation-delay: 0.5s; }
+
+/* ── Safe area for bottom nav on iOS ── */
+.safe-area-pb {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* ── Glass card (kept for legacy support, or update to light) ── */
+.glass-card {
+  background: var(--color-surface);
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.03), 0 0 3px rgba(0,0,0,0.02);
+  border: 1px solid var(--color-border);
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar        { width: 4px; }
+::-webkit-scrollbar-track  { background: transparent; }
+::-webkit-scrollbar-thumb  { background: #CBD5E1; border-radius: 999px; }
+
+/* ── Cursor Pointer Overrides ── */
+button, [role="button"], input[type="submit"], input[type="button"], input[type="reset"], select {
+  cursor: pointer;
+}
+
+button:disabled, button[disabled], input:disabled, select:disabled {
+  cursor: not-allowed;
+}
+
+/* ── Print Styles for Bangladeshi 2-Column Doctor Prescription Pad ── */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .printable-prescription {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  @page {
+    size: A4;
+    margin: 12mm 15mm 12mm 15mm;
+  }
+}

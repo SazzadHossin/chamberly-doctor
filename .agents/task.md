@@ -1,0 +1,5 @@
+- [x] Fix unused variables warnings in ESlint (disabled no-unused-vars)
+- [x] Integrate real-time DB stats for Landing page (Doctors, Patients, Districts, Completed Appointments)
+- [x] Implement Doctor approval visibility filter (Search API now checks `verification_status: 'approved'`)
+- [x] Use BulkSMS BD (Already set as the default active provider in SMS lib)
+- [x] Role verifications: Handled properly in schema.

@@ -1,0 +1,670 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters", "partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model appointment_counters {
+  chamber_id         String   @db.Uuid
+  date               DateTime @db.Date
+  last_serial_number Int      @default(0)
+  chambers           chambers @relation(fields: [chamber_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([chamber_id, date])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model appointment_reviews {
+  id               String           @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  appointment_id   String           @unique @db.Uuid
+  doctor_id        String           @db.Uuid
+  patient_id       String           @db.Uuid
+  rating           Int
+  feedback         String?
+  created_at       DateTime         @default(now()) @db.Timestamptz(6)
+  appointments     appointments     @relation(fields: [appointment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  doctor_profiles  doctor_profiles  @relation(fields: [doctor_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  patient_profiles patient_profiles @relation(fields: [patient_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model appointments {
+  id                    String                 @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  doctor_id             String                 @db.Uuid
+  chamber_id            String                 @db.Uuid
+  patient_id            String                 @db.Uuid
+  appointment_date      DateTime               @db.Date
+  status                appointment_status     @default(scheduled)
+  serial_number         Int
+  booked_by_role        user_role
+  cancelled_by_role     user_role?
+  cancelled_by_user_id  String?                @db.Uuid
+  cancellation_reason   String?
+  cancelled_at          DateTime?              @db.Timestamptz(6)
+  created_at            DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime               @default(now()) @db.Timestamptz(6)
+  visit_type            String                 @default("first_visit") @db.VarChar(20)
+  appointment_reviews   appointment_reviews?
+  users                 users?                 @relation(fields: [cancelled_by_user_id], references: [id], onUpdate: NoAction)
+  patient_profiles      patient_profiles       @relation(fields: [patient_id], references: [id], onUpdate: NoAction)
+  chambers              chambers               @relation(fields: [chamber_id, doctor_id], references: [id, doctor_id], onUpdate: NoAction, map: "fk_appointment_chamber")
+  consultation_billings consultation_billings?
+  prescriptions         prescriptions?
+  queue_tokens          queue_tokens?
+
+  @@unique([id, doctor_id, chamber_id, patient_id], map: "uq_appointment_composite")
+  @@unique([chamber_id, appointment_date, serial_number], map: "uq_appointment_daily_serial")
+  @@unique([patient_id, chamber_id, appointment_date], map: "uq_patient_daily_appointment", where: raw("(status = 'scheduled'::appointment_status)"))
+  @@index([chamber_id, appointment_date], map: "idx_appointments_chamber_date")
+  @@index([doctor_id, appointment_date, status], map: "idx_appointments_doctor_date_status")
+  @@index([patient_id, appointment_date], map: "idx_appointments_patient_date")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model assistant_permissions {
+  id                      String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  assistant_user_id       String   @db.Uuid
+  doctor_id               String   @db.Uuid
+  chamber_id              String   @db.Uuid
+  can_manage_queue        Boolean  @default(true)
+  can_manage_appointments Boolean  @default(true)
+  can_collect_billing     Boolean  @default(true)
+  created_at              DateTime @default(now()) @db.Timestamptz(6)
+  can_edit_chamber        Boolean  @default(false)
+  can_manage_support      Boolean  @default(false)
+  can_view_reports        Boolean  @default(false)
+  users                   users    @relation(fields: [assistant_user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  chambers                chambers @relation(fields: [chamber_id, doctor_id], references: [id, doctor_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_assistant_chamber")
+
+  @@unique([assistant_user_id, chamber_id], map: "uq_assistant_chamber")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model audit_logs {
+  id         String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  user_id    String?  @db.Uuid
+  action     String   @db.VarChar(100)
+  entity     String   @db.VarChar(50)
+  entity_id  String   @db.Uuid
+  payload    Json?
+  ip_address String?  @db.VarChar(45)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  users      users?   @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model chambers {
+  id                    String                  @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  doctor_id             String                  @db.Uuid
+  name                  String                  @db.VarChar(100)
+  address               String
+  city                  String                  @db.VarChar(50)
+  phone                 String                  @db.VarChar(20)
+  consultation_fee      Decimal                 @db.Decimal(10, 2)
+  followup_fee          Decimal                 @db.Decimal(10, 2)
+  created_at            DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime                @default(now()) @db.Timestamptz(6)
+  deleted_at            DateTime?               @db.Timestamptz(6)
+  appointment_counters  appointment_counters[]
+  appointments          appointments[]
+  assistant_permissions assistant_permissions[]
+  doctor_profiles       doctor_profiles         @relation(fields: [doctor_id], references: [id], onUpdate: NoAction)
+  consultation_billings consultation_billings[]
+  doctor_schedules      doctor_schedules[]
+  patient_profiles      patient_profiles[]
+  token_counters        token_counters[]
+
+  @@unique([id, doctor_id], map: "uq_chamber_doctor")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model consultation_billings {
+  id                                                      String              @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  doctor_id                                               String              @db.Uuid
+  chamber_id                                              String              @db.Uuid
+  appointment_id                                          String              @unique @db.Uuid
+  patient_id                                              String              @db.Uuid
+  consultation_fee                                        Decimal             @db.Decimal(10, 2)
+  discount                                                Decimal             @default(0.0) @db.Decimal(10, 2)
+  net_amount                                              Decimal             @db.Decimal(10, 2)
+  payment_method                                          payment_method_type @default(cash)
+  payment_status                                          String              @default("paid") @db.VarChar(20)
+  collected_by_user_id                                    String              @db.Uuid
+  collected_at                                            DateTime            @default(now()) @db.Timestamptz(6)
+  voided_at                                               DateTime?           @db.Timestamptz(6)
+  voided_by_user_id                                       String?             @db.Uuid
+  refund_reason                                           String?
+  created_at                                              DateTime            @default(now()) @db.Timestamptz(6)
+  chambers                                                chambers            @relation(fields: [chamber_id], references: [id], onUpdate: NoAction)
+  users_consultation_billings_collected_by_user_idTousers users               @relation("consultation_billings_collected_by_user_idTousers", fields: [collected_by_user_id], references: [id], onUpdate: NoAction)
+  doctor_profiles                                         doctor_profiles     @relation(fields: [doctor_id], references: [id], onUpdate: NoAction)
+  patient_profiles                                        patient_profiles    @relation(fields: [patient_id], references: [id], onUpdate: NoAction)
+  users_consultation_billings_voided_by_user_idTousers    users?              @relation("consultation_billings_voided_by_user_idTousers", fields: [voided_by_user_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  appointments                                            appointments        @relation(fields: [appointment_id, doctor_id, chamber_id, patient_id], references: [id, doctor_id, chamber_id, patient_id], onUpdate: NoAction, map: "fk_billing_appointment")
+
+  @@unique([appointment_id, doctor_id, chamber_id, patient_id], map: "uq_billing_appointment_prisma")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model diagnoses {
+  id         String  @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  icd10_code String? @unique @db.VarChar(20)
+  name       String  @unique @db.VarChar(200)
+
+  @@index([name(ops: raw("gin_trgm_ops"))], map: "idx_diagnoses_name_trgm", type: Gin)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This table contains exclusion constraints and requires additional setup for migrations. Visit https://pris.ly/d/exclusion-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model doctor_leaves {
+  id              String          @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  doctor_id       String          @db.Uuid
+  start_date      DateTime        @db.Date
+  end_date        DateTime        @db.Date
+  reason          String?
+  created_at      DateTime        @default(now()) @db.Timestamptz(6)
+  doctor_profiles doctor_profiles @relation(fields: [doctor_id], references: [id], onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model doctor_profiles {
+  id                                                String                                   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  user_id                                           String                                   @unique @db.Uuid
+  specialty_id                                      String                                   @db.Uuid
+  bmdc_reg_number                                   String                                   @unique @db.VarChar(50)
+  degrees                                           String
+  bio                                               String?
+  verification_status                               verification_status_type                 @default(pending)
+  verified_at                                       DateTime?                                @db.Timestamptz(6)
+  verified_by_admin_id                              String?                                  @db.Uuid
+  created_at                                        DateTime                                 @default(now()) @db.Timestamptz(6)
+  updated_at                                        DateTime                                 @default(now()) @db.Timestamptz(6)
+  deleted_at                                        DateTime?                                @db.Timestamptz(6)
+  bmdc_url                                          String?
+  nid_url                                           String?
+  sms_balance                                       Int                                      @default(0)
+  consultation_languages                            String[]                                 @default(["bn", "en"])
+  experience_years                                  Int?
+  full_name_bn                                      String?                                  @db.VarChar(100)
+  photo_url                                         String?                                  @db.VarChar(255)
+  appointment_reviews                               appointment_reviews[]
+  chambers                                          chambers[]
+  consultation_billings                             consultation_billings[]
+  doctor_leaves                                     doctor_leaves[]
+  specialties                                       specialties                              @relation(fields: [specialty_id], references: [id], onUpdate: NoAction)
+  users_doctor_profiles_user_idTousers              users                                    @relation("doctor_profiles_user_idTousers", fields: [user_id], references: [id], onUpdate: NoAction)
+  users_doctor_profiles_verified_by_admin_idTousers users?                                   @relation("doctor_profiles_verified_by_admin_idTousers", fields: [verified_by_admin_id], references: [id], onUpdate: NoAction)
+  patient_consent_authorization_sessions            patient_consent_authorization_sessions[]
+  patient_consent_grants                            patient_consent_grants[]
+  prescription_favorites                            prescription_favorites[]
+  sms_logs                                          sms_logs[]
+  subscriptions                                     subscriptions?
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This table contains exclusion constraints and requires additional setup for migrations. Visit https://pris.ly/d/exclusion-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model doctor_schedules {
+  id                    String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  chamber_id            String    @db.Uuid
+  doctor_id             String    @db.Uuid
+  day_of_week           Int
+  start_time            DateTime  @db.Time(6)
+  end_time              DateTime  @db.Time(6)
+  max_patients          Int
+  created_at            DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime  @default(now()) @db.Timestamptz(6)
+  deleted_at            DateTime? @db.Timestamptz(6)
+  consultation_duration Int?      @default(15)
+  buffer_time           Int?      @default(0)
+  chambers              chambers  @relation(fields: [chamber_id, doctor_id], references: [id, doctor_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_schedule_chamber")
+
+  @@index([doctor_id], map: "idx_schedules_doctor", where: raw("(deleted_at IS NULL)"))
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model drug_database {
+  id           String @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  brand_name   String @db.VarChar(150)
+  generic_name String @db.VarChar(150)
+  form         String @db.VarChar(50)
+  strength     String @db.VarChar(50)
+  manufacturer String @db.VarChar(150)
+  status       String @default("active") @db.VarChar(20)
+
+  @@unique([brand_name, strength, form], map: "uq_drug_brand_strength")
+  @@index([brand_name(ops: raw("gin_trgm_ops"))], map: "idx_drug_brand_trgm", type: Gin)
+  @@index([generic_name(ops: raw("gin_trgm_ops"))], map: "idx_drug_generic_trgm", type: Gin)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model investigations {
+  id   String @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  name String @unique @db.VarChar(200)
+
+  @@index([name(ops: raw("gin_trgm_ops"))], map: "idx_investigations_name_trgm", type: Gin)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model patient_consent_authorization_sessions {
+  id                 String           @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  patient_id         String           @db.Uuid
+  doctor_id          String           @db.Uuid
+  session_token_hash String           @unique @db.VarChar(255)
+  is_revoked         Boolean          @default(false)
+  revoked_at         DateTime?        @db.Timestamptz(6)
+  expires_at         DateTime         @db.Timestamptz(6)
+  created_at         DateTime         @default(now()) @db.Timestamptz(6)
+  doctor_profiles    doctor_profiles  @relation(fields: [doctor_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  patient_profiles   patient_profiles @relation(fields: [patient_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model patient_consent_grants {
+  id               String              @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  patient_id       String              @db.Uuid
+  doctor_id        String              @db.Uuid
+  otp_code_hash    String              @db.VarChar(255)
+  attempt_count    Int                 @default(0)
+  status           consent_status_type @default(pending)
+  expires_at       DateTime            @db.Timestamptz(6)
+  granted_at       DateTime?           @db.Timestamptz(6)
+  created_at       DateTime            @default(now()) @db.Timestamptz(6)
+  doctor_profiles  doctor_profiles     @relation(fields: [doctor_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  patient_profiles patient_profiles    @relation(fields: [patient_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model patient_dependents {
+  id                           String           @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  primary_user_id              String           @db.Uuid
+  dependent_patient_profile_id String           @db.Uuid
+  relationship                 String           @db.VarChar(50)
+  created_at                   DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at                   DateTime         @default(now()) @db.Timestamptz(6)
+  patient_profiles             patient_profiles @relation(fields: [dependent_patient_profile_id], references: [id], onUpdate: NoAction)
+  users                        users            @relation(fields: [primary_user_id], references: [id], onUpdate: NoAction)
+
+  @@unique([primary_user_id, dependent_patient_profile_id], map: "uq_dependent_link")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model patient_profiles {
+  id                                               String                                   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  user_id                                          String?                                  @db.Uuid
+  full_name                                        String                                   @db.VarChar(100)
+  mobile                                           String                                   @db.VarChar(15)
+  date_of_birth                                    DateTime?                                @db.Date
+  age_at_registration                              Int?
+  gender                                           gender_type
+  blood_group                                      String?                                  @db.VarChar(5)
+  address                                          String?
+  is_walk_in                                       Boolean                                  @default(false)
+  created_at_chamber_id                            String?                                  @db.Uuid
+  created_by_user_id                               String                                   @db.Uuid
+  created_at                                       DateTime                                 @default(now()) @db.Timestamptz(6)
+  updated_at                                       DateTime                                 @default(now()) @db.Timestamptz(6)
+  appointment_reviews                              appointment_reviews[]
+  appointments                                     appointments[]
+  consultation_billings                            consultation_billings[]
+  patient_consent_authorization_sessions           patient_consent_authorization_sessions[]
+  patient_consent_grants                           patient_consent_grants[]
+  patient_dependents                               patient_dependents[]
+  chambers                                         chambers?                                @relation(fields: [created_at_chamber_id], references: [id], onUpdate: NoAction)
+  users_patient_profiles_created_by_user_idTousers users                                    @relation("patient_profiles_created_by_user_idTousers", fields: [created_by_user_id], references: [id], onUpdate: NoAction)
+  users_patient_profiles_user_idTousers            users?                                   @relation("patient_profiles_user_idTousers", fields: [user_id], references: [id], onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model prescription_favorites {
+  id              String             @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  doctor_id       String             @db.Uuid
+  item_type       favorite_item_type
+  content         Json
+  created_at      DateTime           @default(now()) @db.Timestamptz(6)
+  doctor_profiles doctor_profiles    @relation(fields: [doctor_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model prescriptions {
+  id                          String              @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  prescription_schema_version Int                 @default(1)
+  doctor_id                   String              @db.Uuid
+  chamber_id                  String              @db.Uuid
+  appointment_id              String              @unique @db.Uuid
+  patient_id                  String              @db.Uuid
+  symptoms                    Json                @default("[]")
+  diagnosis                   Json                @default("[]")
+  medicines                   Json                @default("[]")
+  investigations              Json                @default("[]")
+  advice                      Json                @default("[]")
+  follow_up_date              DateTime?           @db.Date
+  status                      prescription_status @default(draft)
+  pdf_r2_key                  String?             @db.VarChar(255)
+  created_at                  DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at                  DateTime            @default(now()) @db.Timestamptz(6)
+  appointments                appointments        @relation(fields: [appointment_id, doctor_id, chamber_id, patient_id], references: [id, doctor_id, chamber_id, patient_id], onUpdate: NoAction, map: "fk_prescription_appointment")
+
+  @@unique([appointment_id, doctor_id, chamber_id, patient_id], map: "uq_prescription_appointment_prisma")
+  @@index([doctor_id, patient_id, created_at(sort: Desc)], map: "idx_prescriptions_doctor_patient")
+  @@index([patient_id, created_at(sort: Desc)], map: "idx_prescriptions_patient")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model queue_tokens {
+  id             String       @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  doctor_id      String       @db.Uuid
+  chamber_id     String       @db.Uuid
+  appointment_id String       @unique @db.Uuid
+  patient_id     String       @db.Uuid
+  token_number   Int
+  queue_sequence Float
+  status         queue_status @default(waiting)
+  date           DateTime     @db.Date
+  created_at     DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime     @default(now()) @db.Timestamptz(6)
+  appointments   appointments @relation(fields: [appointment_id, doctor_id, chamber_id, patient_id], references: [id, doctor_id, chamber_id, patient_id], onUpdate: NoAction, map: "fk_queue_appointment")
+
+  @@unique([appointment_id, doctor_id, chamber_id, patient_id], map: "uq_queue_appointment_prisma")
+  @@unique([chamber_id, date, token_number], map: "uq_queue_token_daily")
+  @@index([chamber_id, date, status, queue_sequence], map: "idx_queue_chamber_date_status")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model refresh_tokens {
+  id         String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  user_id    String   @db.Uuid
+  token_hash String   @unique @db.VarChar(255)
+  family_id  String   @db.Uuid
+  is_revoked Boolean  @default(false)
+  expires_at DateTime @db.Timestamptz(6)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([family_id], map: "idx_refresh_tokens_family")
+  @@index([user_id], map: "idx_refresh_tokens_user")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model sms_otp_logs {
+  id            String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  mobile        String   @db.VarChar(15)
+  otp_code_hash String   @db.VarChar(255)
+  purpose       String   @db.VarChar(50)
+  attempt_count Int      @default(0)
+  expires_at    DateTime @db.Timestamptz(6)
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+  is_used       Boolean  @default(false)
+
+  @@index([expires_at], map: "idx_sms_otp_expires", where: raw("(is_used = false)"))
+  @@index([mobile, purpose, created_at(sort: Desc)], map: "idx_sms_otp_mobile_purpose")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model specialties {
+  id              String            @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  name            String            @unique @db.VarChar(100)
+  description     String?
+  created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  doctor_profiles doctor_profiles[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model subscription_payments {
+  id                   String              @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  subscription_id      String              @db.Uuid
+  doctor_id            String              @db.Uuid
+  amount               Decimal             @db.Decimal(10, 2)
+  expected_amount      Decimal             @db.Decimal(10, 2)
+  payment_method       payment_method_type
+  transaction_id       String              @db.VarChar(100)
+  status               String              @default("pending") @db.VarChar(20)
+  payment_period_start DateTime            @db.Date
+  payment_period_end   DateTime            @db.Date
+  verified_by_admin_id String?             @db.Uuid
+  verified_at          DateTime?           @db.Timestamptz(6)
+  created_at           DateTime            @default(now()) @db.Timestamptz(6)
+  subscriptions        subscriptions       @relation(fields: [subscription_id, doctor_id], references: [id, doctor_id], onUpdate: NoAction, map: "fk_sub_pay_subscription")
+  users                users?              @relation(fields: [verified_by_admin_id], references: [id], onUpdate: NoAction)
+
+  @@unique([subscription_id, payment_period_start], map: "uq_subscription_period")
+  @@index([subscription_id, created_at(sort: Desc)], map: "idx_sub_payments_sub")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model subscription_plans {
+  id             String          @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  code           String          @unique @db.VarChar(50)
+  name           String          @db.VarChar(100)
+  monthly_price  Decimal         @db.Decimal(10, 2)
+  max_chambers   Int
+  max_assistants Int
+  subscriptions  subscriptions[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model subscriptions {
+  id                    String                  @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  doctor_id             String                  @unique @db.Uuid
+  plan_id               String                  @db.Uuid
+  status                subscription_status     @default(read_only)
+  current_period_start  DateTime                @db.Timestamptz(6)
+  current_period_end    DateTime                @db.Timestamptz(6)
+  cancelled_at          DateTime?               @db.Timestamptz(6)
+  created_at            DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime                @default(now()) @db.Timestamptz(6)
+  subscription_payments subscription_payments[]
+  doctor_profiles       doctor_profiles         @relation(fields: [doctor_id], references: [id], onUpdate: NoAction)
+  subscription_plans    subscription_plans      @relation(fields: [plan_id], references: [id], onUpdate: NoAction)
+
+  @@unique([id, doctor_id], map: "uq_subscriptions_doc")
+}
+
+model support_tickets {
+  id         String                   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  user_id    String                   @db.Uuid
+  subject    String                   @db.VarChar(200)
+  message    String
+  status     String                   @default("open") @db.VarChar(20)
+  created_at DateTime                 @default(now()) @db.Timestamptz(6)
+  type       String                   @default("general") @db.VarChar(50)
+  updated_at DateTime                 @default(now()) @db.Timestamptz(6)
+  replies    support_ticket_replies[]
+  users      users                    @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+}
+
+model support_ticket_replies {
+  id              String          @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  ticket_id       String          @db.Uuid
+  user_id         String          @db.Uuid
+  message         String
+  is_admin_reply  Boolean         @default(false)
+  created_at      DateTime        @default(now()) @db.Timestamptz(6)
+  support_tickets support_tickets @relation(fields: [ticket_id], references: [id], onDelete: Cascade)
+  users           users           @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model symptoms {
+  id   String @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  name String @unique @db.VarChar(200)
+
+  @@index([name(ops: raw("gin_trgm_ops"))], map: "idx_symptoms_name_trgm", type: Gin)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model system_configs {
+  key   String @id @db.VarChar(100)
+  value Json
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model token_counters {
+  chamber_id        String   @db.Uuid
+  date              DateTime @db.Date
+  last_token_number Int      @default(0)
+  delay_minutes     Int      @default(0)
+  chambers          chambers @relation(fields: [chamber_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([chamber_id, date])
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model users {
+  id                                                                      String                   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  mobile                                                                  String                   @unique @db.VarChar(15)
+  password_hash                                                           String                   @db.VarChar(255)
+  role                                                                    user_role
+  full_name                                                               String                   @db.VarChar(100)
+  email                                                                   String?                  @unique @db.VarChar(100)
+  is_active                                                               Boolean                  @default(true)
+  created_at                                                              DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at                                                              DateTime                 @default(now()) @db.Timestamptz(6)
+  appointments                                                            appointments[]
+  assistant_permissions                                                   assistant_permissions[]
+  audit_logs                                                              audit_logs[]
+  consultation_billings_consultation_billings_collected_by_user_idTousers consultation_billings[]  @relation("consultation_billings_collected_by_user_idTousers")
+  consultation_billings_consultation_billings_voided_by_user_idTousers    consultation_billings[]  @relation("consultation_billings_voided_by_user_idTousers")
+  doctor_profiles_doctor_profiles_user_idTousers                          doctor_profiles?         @relation("doctor_profiles_user_idTousers")
+  doctor_profiles_doctor_profiles_verified_by_admin_idTousers             doctor_profiles[]        @relation("doctor_profiles_verified_by_admin_idTousers")
+  patient_dependents                                                      patient_dependents[]
+  patient_profiles_patient_profiles_created_by_user_idTousers             patient_profiles[]       @relation("patient_profiles_created_by_user_idTousers")
+  patient_profiles_patient_profiles_user_idTousers                        patient_profiles[]       @relation("patient_profiles_user_idTousers")
+  prescription_settings                                                   prescription_settings?
+  refresh_tokens                                                          refresh_tokens[]
+  staff_permissions_admin_user                                            staff_permissions[]      @relation("staff_permissions_admin_user")
+  staff_permissions_staff_user                                            staff_permissions?       @relation("staff_permissions_staff_user")
+  subscription_payments                                                   subscription_payments[]
+  support_ticket_replies                                                  support_ticket_replies[]
+  support_tickets                                                         support_tickets[]
+}
+
+model staff_permissions {
+  id                      String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  staff_user_id           String   @unique @db.Uuid
+  admin_user_id           String   @db.Uuid
+  can_manage_doctors      Boolean  @default(false)
+  can_manage_billing      Boolean  @default(false)
+  can_view_tickets        Boolean  @default(false)
+  created_at              DateTime @default(now()) @db.Timestamptz(6)
+  can_view_complaints     Boolean  @default(false)
+  can_view_diagnoses      Boolean  @default(false)
+  can_view_investigations Boolean  @default(false)
+  can_view_medicines      Boolean  @default(false)
+  can_view_patients       Boolean  @default(false)
+  users_admin_user        users    @relation("staff_permissions_admin_user", fields: [admin_user_id], references: [id], onDelete: Cascade)
+  users_staff_user        users    @relation("staff_permissions_staff_user", fields: [staff_user_id], references: [id], onDelete: Cascade)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model sms_logs {
+  id              String           @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  phone           String           @db.VarChar(20)
+  message_type    String           @db.VarChar(50)
+  message_preview String
+  status          String           @db.VarChar(20)
+  provider_used   String           @db.VarChar(50)
+  doctor_id       String?          @db.Uuid
+  created_at      DateTime         @default(now()) @db.Timestamptz(6)
+  doctor_profiles doctor_profiles? @relation(fields: [doctor_id], references: [id], onUpdate: NoAction)
+}
+
+model prescription_settings {
+  id                 String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  doctor_id          String   @unique @db.Uuid
+  header_left_bn     String?
+  header_right_en    String?
+  logo_url           String?  @db.VarChar(255)
+  watermark_url      String?  @db.VarChar(255)
+  footer_text        String?
+  page_margin_top    Int      @default(30)
+  page_margin_bottom Int      @default(30)
+  created_at         DateTime @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime @default(now()) @db.Timestamptz(6)
+  users              users    @relation(fields: [doctor_id], references: [id], onDelete: Cascade)
+}
+
+enum appointment_status {
+  scheduled
+  completed
+  cancelled
+  no_show
+}
+
+enum consent_status_type {
+  pending
+  granted
+  expired
+  revoked
+}
+
+enum favorite_item_type {
+  symptom
+  diagnosis
+  medicine
+  advice
+  investigation
+}
+
+enum gender_type {
+  male
+  female
+  other
+}
+
+enum payment_method_type {
+  bkash
+  nagad
+  bank
+  cash
+}
+
+enum prescription_status {
+  draft
+  completed
+}
+
+enum queue_status {
+  waiting
+  in_chamber
+  completed
+  skipped
+  cancelled
+}
+
+enum subscription_status {
+  active
+  read_only
+}
+
+enum user_role {
+  doctor
+  assistant
+  patient
+  admin
+  support_staff
+}
+
+enum verification_status_type {
+  pending
+  approved
+  rejected
+}
